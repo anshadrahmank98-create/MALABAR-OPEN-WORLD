@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>MALABAR OPEN WORLD</title>
+<style>
+*{box-sizing:border-box;touch-action:none}
+body{margin:0;overflow:hidden;background:#111;font-family:Arial;color:white}
+canvas{display:block}
+#hud{position:fixed;top:10px;left:10px;background:#000a;padding:12px;border-radius:12px;z-index:2}
+#joy{position:fixed;bottom:25px;left:25px;width:120px;height:120px;border-radius:50%;background:#ffffff33;border:2px solid #ffffff88;z-index:3}
+#stick{position:absolute;width:48px;height:48px;left:34px;top:34px;border-radius:50%;background:#ffffffbb}
+#actions{position:fixed;right:15px;bottom:25px;display:flex;flex-direction:column;gap:10px;z-index:3}
+button{padding:13px;border:1px solid #aaa;border-radius:15px;background:#172b40;color:white;font-size:16px}
+#menu{position:fixed;inset:0;background:#142334;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:10}
+#message{position:fixed;top:28%;width:100%;text-align:center;color:yellow;font-weight:bold;pointer-events:none;z-index:5}
+</style>
+</head>
+<body>
+<div id="menu">
+<h1>MALABAR OPEN WORLD</h1>
+<button id="play">▶ PLAY GAME</button>
+</div>
+<div id="hud">
+<b>🌍 MALABAR OPEN WORLD</b><br>
+💰 ₹<span id="cash">5000</span><br>
+🚗 <span id="carstatus">No Car</span><br>
+💾 Auto Save ON
+</div>
+<div id="message"></div>
+<div id="joy"><div id="stick"></div></div>
+<div id="actions">
+<button id="drive">🚗 Drive</button>
+<button id="action">🏠 Action</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+
+let data={money:5000,car:false,house:false,gym:0,x:0,z:15};
+try{
+Object.assign(data,JSON.parse(localStorage.getItem("MalabarWorld")||"{}"));
+}catch(e){}
+
+function save(){
+try{localStorage.setItem("MalabarWorld",JSON.stringify(data));}catch(e){}
+}
+function hud(){
+$("cash").textContent=data.money;
+$("carstatus").textContent=data.car?"Owned":"No Car";
+}
+hud();
+
+let scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.FogExp2(0x87ceeb,0.008);
+
+let camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.1,500);
+let renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x667755,2));
+let sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(50,80,30);
+scene.add(sun);
+
+function box(w,h,d,c,x,y,z,parent=scene){
+let m=new THREE.Mesh(
+new THREE.BoxGeometry(w,h,d),
+new THREE.MeshStandardMaterial({color:c})
+);
+m.position.set(x,y,z);
+parent.add(m);
+return m;
+}
+
+box(400,0.2,400,0x69a64b,0,-0.2,0);
+box(12,0.05,360,0x444444,0,0,0);
+box(360,0.05,12,0x444444,0,0,0);
+
+for(let i=-170;i<=170;i+=8){
+box(0.15,0.02,3,0xffffff,0,0.04,i);
+box(3,0.02,0.15,0xffffff,i,0.04,0);
+}
+
+function sign(name,x,y,z){
+let c=document.createElement("canvas");
+c.width=512;c.height=128;
+let ctx=c.getContext("2d");
+ctx.fillStyle="#162638";
+ctx.fillRect(0,0,512,128);
+ctx.fillStyle="white";
+ctx.font="bold 60px Arial";
+ctx.textAlign="center";
+ctx.fillText(name,256,85);
+let m=new THREE.Mesh(
+new THREE.PlaneGeometry(9,2.2),
+new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)})
+);
+m.position.set(x,y,z);
+scene.add(m);
+}
+
+function building(x,z,c,name){
+box(12,6,10,c,x,3,z);
+box(13,0.6,11,0x884422,x,6.2,z);
+box(2,3,0.2,0x553322,x,1.5,z+5.1);
+box(2,1.5,0.2,0x88ccff,x-4,3.5,z+5.1);
+sign(name,x,5,z+5.3);
+}
+building(20,0,0xffcc88,"HOUSE");
+building(-20,0,0x55bbff,"CAR SHOP");
+building(20,-30,0xff7777,"GYM");
+building(-20,-30,0xffdd88,"HOUSE 2");
+
+for(let i=0;i<65;i++){
+let x=(Math.random()-0.5)*340;
+let z=(Math.random()-0.5)*340;
+if(Math.abs(x)<38||Math.abs(z)<45)continue;
+box(0.6,4,0.6,0x885533,x,2,z);
+let tree=new THREE.Mesh(
+new THREE.SphereGeometry(2.5,8,6),
+new THREE.MeshStandardMaterial({color:0x228833})
+);
+tree.position.set(x,5,z);
+scene.add(tree);
+}
+
+let player=new THREE.Group();
+box(0.9,1.3,0.6,0x2266ff,0,1,0,player);
+box(0.7,0.7,0.7,0xe0ac80,0,2,0,player);
+box(0.35,0.7,0.4,0x222244,-0.25,0.35,0,player);
+box(0.35,0.7,0.4,0x222244,0.25,0.35,0,player);
+scene.add(player);
+
+let car=new THREE.Group();
+box(2,0.8,4,0xff2222,0,0.7,0,car);
+box(1.7,0.8,2,0x99ccdd,0,1.4,0,car);
+for(let x of [-1,1]){
+for(let z of [-1.3,1.3]){
+box(0.35,0.65,0.65,0x222222,x,0.4,z,car);
+}}
+scene.add(car);
+
+let pos=new THREE.Vector3(data.x,0,data.z);
+let playing=false,driving=false;
+let angle=0,jx=0,jy=0;
+let joyId=null;
+let last=performance.now();
+let saveTimer=0,msgTimer;
+
+function msg(t){
+$("message").textContent=t;
+clearTimeout(msgTimer);
+msgTimer=setTimeout(()=>$("message").textContent="",2500);
+}
+
+$("play").onclick=()=>{
+playing=true;
+$("menu").style.display="none";
+};
+
+const joy=$("joy"),stick=$("stick");
+
+function moveJoy(e){
+let r=joy.getBoundingClientRect();
+let x=e.clientX-r.left-r.width/2;
+let y=e.clientY-r.top-r.height/2;
+let d=Math.hypot(x,y);
+if(d>36){x=x/d*36;y=y/d*36;}
+jx=x/36;jy=y/36;
+stick.style.transform=`translate(${x}px,${y}px)`;
+}
+joy.onpointerdown=e=>{
+joyId=e.pointerId;
+joy.setPointerCapture(e.pointerId);
+moveJoy(e);
+};
+joy.onpointermove=e=>{
+if(e.pointerId===joyId)moveJoy(e);
+};
+function resetJoy(){
+joyId=null;jx=0;jy=0;
+stick.style.transform="translate(0,0)";
+}
+joy.onpointerup=resetJoy;
+joy.onpointercancel=resetJoy;
+
+$("drive").onclick=()=>{
+if(!playing)return;
+if(!data.car){msg("CAR SHOP-ൽ നിന്ന് കാർ വാങ്ങുക");return;}
+driving=!driving;
+$("drive").textContent=driving?"🚶 Exit":"🚗 Drive";
+};
+
+function near(x,z){
+return Math.hypot(pos.x-x,pos.z-z)<12;
+}
+
+$("action").onclick=()=>{
+if(!playing)return;
+if(near(-20,0)){
+if(data.car){msg("Car already owned");}
+else if(data.money>=2000){
+data.money-=2000;data.car=true;
+msg("🚗 Car purchased!");
+}else msg("Not enough money");
+}else if(near(20,0)){
+if(data.house)msg("🏠 Your house");
+else if(data.money>=1000){
+data.money-=1000;data.house=true;
+msg("🏠 House purchased!");
+}else msg("Not enough money");
+}else if(near(20,-30)){
+data.gym++;data.money+=100;
+msg("🏋️ Workout +₹100");
+}else msg("Go near a building");
+hud();save();
+};
+
+function animate(now){
+requestAnimationFrame(animate);
+let dt=Math.min((now-last)/1000,0.05);
+last=now;
+if(playing){
+let speed=driving?15:5;
+if(Math.hypot(jx,jy)>0.08){
+pos.x+=jx*speed*dt;
+pos.z+=jy*speed*dt;
+angle=Math.atan2(jx,jy);
+}
+pos.x=Math.max(-190,Math.min(190,pos.x));
+pos.z=Math.max(-190,Math.min(190,pos.z));
+
+data.x=pos.x;data.z=pos.z;
+saveTimer+=dt;
+if(saveTimer>2){save();saveTimer=0;}
+}
+
+player.position.copy(pos);
+player.rotation.y=angle;
+player.visible=!driving;
+
+car.position.copy(pos);
+car.rotation.y=angle;
+car.visible=driving;
+
+camera.position.set(pos.x,driving?9:6,pos.z+(driving?13:9));
+camera.lookAt(pos.x,1.5,pos.z-2);
+renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+
+window.addEventListener("resize",()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+window.addEventListener("pagehide",save);
+</script>
+</body>
+</html>
